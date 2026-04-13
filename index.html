@@ -1,0 +1,276 @@
+承知いたしました。
+これまでに作成した機能と、あなたがNetlifyで公開したアプリの「名前入力機能」を統合した、完成版のコードを作成しました。
+
+このコードをコピーして、以前と同じようにNetlifyにアップロード（またはCodePenに貼り付け）すれば、入力した名前で席替えができるようになります。
+
+### 席替えくん 完成版 (名前入力・レイアウト切り替え機能付き)
+
+このコードをすべてコピーして、`index.html` という名前で保存してください。
+
+```html
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>席替えくんPro</title>
+    <style>
+        /* 全体のデザイン設定 */
+        :root {
+            --bg-color-white: #f3f4f6;
+            --text-color-white: #1f2937;
+            --btn-white: #6b7280; /* グレー */
+            
+            --bg-color-orange: #fff7ed;
+            --text-color-orange: #c2410c;
+            --btn-orange: #f97316; /* オレンジ */
+        }
+
+        body {
+            font-family: 'Helvetica Neue', Arial, 'Hiragino Kaku Gothic ProN', 'Hiragino Sans', Meiryo, sans-serif;
+            text-align: center;
+            transition: background-color 0.3s, color 0.3s;
+            padding: 20px;
+            margin: 0;
+            background-color: var(--bg-color-white);
+            color: var(--text-color-white);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        /* 画面全体のカード */
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 20px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.05);
+            max-width: 500px;
+            width: 100%;
+        }
+
+        h1 {
+            margin-top: 0;
+            font-size: 24px;
+            font-weight: bold;
+        }
+
+        /* 入力エリアの装飾 */
+        .input-section {
+            margin-bottom: 25px;
+        }
+
+        .instruction {
+            font-size: 14px;
+            margin-bottom: 10px;
+            color: #666;
+        }
+
+        textarea {
+            width: 100%;
+            height: 150px;
+            padding: 15px;
+            border: 1px solid #ddd;
+            border-radius: 12px;
+            font-size: 14px;
+            resize: none; /* サイズ変更不可 */
+            box-sizing: border-box; /* パディングを含める */
+            background-color: #fafafa;
+        }
+
+        /* モード切り替えボタンエリア */
+        .controls {
+            margin-bottom: 30px;
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+        }
+
+        button {
+            padding: 12px 24px;
+            font-size: 14px;
+            font-weight: bold;
+            cursor: pointer;
+            border: none;
+            border-radius: 10px;
+            transition: transform 0.1s, opacity 0.2s;
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        button:active {
+            transform: scale(0.97); /* クリック時の沈み込み */
+        }
+
+        /* ボタンの色設定 */
+        .btn-white-mode {
+            background-color: var(--btn-white);
+        }
+
+        .btn-orange-mode {
+            background-color: var(--btn-orange);
+        }
+
+        /* 座席表示エリア (ここがCSS Gridの魔法) */
+        .classroom {
+            display: grid;
+            gap: 12px;
+            justify-content: center;
+            margin: 0 auto;
+            width: 100%;
+            grid-template-columns: repeat(3, 1fr); /* 常に3列 */
+        }
+
+        /* 個々の座席の装飾 */
+        .seat {
+            aspect-ratio: 1 / 1; /* 正方形を維持 */
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background-color: #e5e7eb; /* 初期グレー */
+            color: #333;
+            border-radius: 10px;
+            font-weight: bold;
+            font-size: 16px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+            transition: background-color 0.3s, transform 0.2s;
+        }
+
+        /* オレンジモード時の座席の色 */
+        .orange-mode-seats .seat {
+            background-color: #fdba74; /* 薄いオレンジ */
+            color: #c2410c;
+        }
+
+        /* スマホ向け調整 */
+        @media (max-width: 400px) {
+            .container { padding: 20px; }
+            button { padding: 10px 15px; font-size: 12px; }
+            .seat { font-size: 14px; }
+        }
+    </style>
+</head>
+<body id="body">
+
+    <div class="container">
+        <h1>席替えくん</h1>
+
+        <div class="input-section">
+            <p class="instruction">11人の名前を改行して入力してください☺︎</p>
+            <textarea id="nameInput">柿本
+井上
+榎本
+佐藤
+三橋
+佐々木
+丸山
+堀野
+下倉
+町田
+安田</textarea>
+        </div>
+
+        <div class="controls">
+            <button class="btn-white-mode" onclick="setMode('white')">ホワイトモード (4-3-4)</button>
+            <button class="btn-orange-mode" onclick="setMode('orange')">オレンジモード (4-2-5)</button>
+        </div>
+
+        <div style="background: #ccc; color: white; padding: 5px; border-radius: 4px; width: 80px; margin: 0 auto 20px auto; font-size: 12px;">教卓</div>
+
+        <div id="classroom" class="classroom"></div>
+    </div>
+
+    <script>
+        // 初期のレイアウト
+        let currentLayout = [4, 3, 4];
+        let currentMode = 'white';
+
+        // ページが読み込まれた時に実行
+        window.onload = function() {
+            setMode('white'); // 最初はホワイトモードで表示
+        };
+
+        // モード（レイアウトと色）を切り替える関数
+        function setMode(mode) {
+            currentMode = mode;
+            const body = document.getElementById('body');
+            const classroom = document.getElementById('classroom');
+
+            if (mode === 'white') {
+                // ホワイトモードの設定
+                body.style.backgroundColor = '#f3f4f6';
+                body.style.color = '#1f2937';
+                classroom.classList.remove('orange-mode-seats'); // オレンジ色を解除
+                currentLayout = [4, 3, 4]; // ホワイトのレイアウト
+            } else {
+                // オレンジモードの設定
+                body.style.backgroundColor = '#fff7ed';
+                body.style.color = '#c2410c';
+                classroom.classList.add('orange-mode-seats'); // 座席をオレンジ色に
+                currentLayout = [4, 2, 5]; // オレンジのレイアウト
+            }
+            
+            // レイアウトが決まったら、名前をシャッフルして描画
+            shuffleAndRender();
+        }
+
+        // 配列をランダムに並べ替える関数（フィッシャー・イェーツのシャッフル）
+        function shuffleArray(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+        }
+
+        // 名前を取得し、シャッフルして画面に表示するメインの関数
+        function shuffleAndRender() {
+            const classroom = document.getElementById('classroom');
+            const nameInput = document.getElementById('nameInput');
+            
+            // 1. 入力されたテキストを取得し、改行で区切って配列にする
+            let names = nameInput.value.split('\n').filter(name => name.trim() !== '');
+
+            // 11人に足りない場合、空文字で埋める（エラー防止）
+            while (names.length < 11) {
+                names.push("");
+            }
+
+            // 2. 名前をシャッフル
+            shuffleArray(names);
+
+            // 3. 一旦画面をクリア
+            classroom.innerHTML = '';
+
+            // 4. 現在のレイアウト（[4,3,4] など）に基づいて座席を配置
+            let currentNameIdx = 0;
+            
+            currentLayout.forEach((rowCount) => {
+                // 列（Column）となるコンテナを作成
+                const columnDiv = document.createElement('div');
+                columnDiv.style.display = 'flex';
+                columnDiv.style.flexDirection = 'column';
+                columnDiv.style.gap = '12px'; // 縦の隙間
+
+                // 列の中に、指定された数だけ座席（Seat）を作成
+                for (let i = 0; i < rowCount; i++) {
+                    const seatDiv = document.createElement('div');
+                    seatDiv.className = 'seat';
+                    
+                    // シャッフルされた名前を座席に入れる
+                    seatDiv.innerText = names[currentNameIdx] || '';
+                    
+                    columnDiv.appendChild(seatDiv);
+                    currentNameIdx++;
+                }
+                
+                // 完成した列を教室に追加
+                classroom.appendChild(columnDiv);
+            });
+        }
+    </script>
+</body>
+</html>
+```
